@@ -47,7 +47,7 @@ TEMPLATES_1_9_12 = {
     "operator-clusterrolebinding.yaml", "operator-deployment.yaml", "operator-serviceaccount.yaml",
     "secret-whatap-credentials.yaml",
 }
-PREVIOUS_RELEASE_ARCHIVE = "whatap-operator-1.9.16.tgz"
+PREVIOUS_RELEASE_ARCHIVE = "whatap-operator-1.9.17.tgz"
 
 
 class OperatorChartUpgradeSafetyTest(unittest.TestCase):
@@ -150,13 +150,13 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
             image,
         )
 
-    def test_chart_defaults_to_operator_3_0_29(self):
+    def test_chart_defaults_to_operator_3_0_30(self):
         chart_metadata = yaml.safe_load((CHART / "Chart.yaml").read_text())
         values = yaml.safe_load((CHART / "values.yaml").read_text())
 
-        self.assertEqual("1.9.17", chart_metadata["version"])
-        self.assertEqual("3.0.29", chart_metadata["appVersion"])
-        self.assertEqual("3.0.29", values["image"]["tag"])
+        self.assertEqual("1.9.18", chart_metadata["version"])
+        self.assertEqual("3.0.30", chart_metadata["appVersion"])
+        self.assertEqual("3.0.30", values["image"]["tag"])
 
     def test_values_and_template_structure_are_unchanged_since_1_9_12(self):
         # Users who patch the chart re-apply their edits on every upgrade. Changing this
@@ -201,7 +201,7 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         old_deployment = previous[("Deployment", "whatap-operator")]
         new_deployment = current[("Deployment", "whatap-operator")]
         self.assertEqual(
-            "public.ecr.aws/whatap/whatap-operator:3.0.29",
+            "public.ecr.aws/whatap/whatap-operator:3.0.30",
             new_deployment["spec"]["template"]["spec"]["containers"][0]["image"],
         )
         new_deployment["spec"]["template"]["spec"]["containers"][0]["image"] = (
@@ -251,6 +251,16 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         rolling = strategy["properties"]["rollingUpdate"]["properties"]
         self.assertIs(True, rolling["maxUnavailable"]["x-kubernetes-int-or-string"])
         self.assertIn("maxSurge is ignored", strategy["description"])
+
+    def test_readme_documents_1_9_18_upgrade(self):
+        readme = (CHART / "README.md").read_text()
+        section = readme.split("### 1.9.18:", 1)[-1].split("### 1.9.17:", 1)[0]
+        for required_text in (
+            "--version 1.9.18 --reuse-values", "--set-string image.tag=3.0.30", "--set-string image.digest=",
+            "namespaceSelector", "인증서", "whatap-agent-init",
+        ):
+            with self.subTest(required_text=required_text):
+                self.assertIn(required_text, section)
 
     def test_readme_documents_1_9_17_upgrade(self):
         readme = (CHART / "README.md").read_text()
