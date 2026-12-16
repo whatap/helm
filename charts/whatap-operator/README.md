@@ -70,7 +70,7 @@ values.yaml 예시:
 ```yaml
 image:
   repository: public.ecr.aws/whatap/whatap-operator
-  tag: 3.0.29
+  tag: 3.0.30
   digest: "" # 선택 사항. 설정 시 repository:tag@digest 형식으로 고정
   pullPolicy: Always
 
@@ -245,6 +245,23 @@ dcgmExporter:
 
 ## CRD
 차트는 `WhatapAgent` CRD를 포함하여 설치합니다. Helm이 CRD를 설치/관리하며, 오퍼레이터가 해당 리소스를 감시합니다.
+
+### 1.9.18: Operator 3.0.30, 웹훅 반복 갱신 방지와 인증서 재사용
+
+차트 `1.9.17`에서 기본 이미지 태그만 `3.0.30`으로 바뀝니다. CRD와 템플릿은 그대로이며 `WhatapAgent`를 수정할 필요가 없습니다.
+
+- AKS 등에서 외부 컨트롤러가 추가한 `namespaceSelector`를 Operator가 지웠다가 외부 컨트롤러가 다시 추가하는 일이 반복되지 않도록 수정했습니다.
+- 재기동할 때 Secret에 유효한 웹훅 인증서가 있으면 그대로 사용합니다. 웹훅이 응답하지 않는 동안 생성된 Pod에는 APM 주입이 누락될 수 있습니다. 복구 후 APM 대상 Pod의 init 컨테이너에 `whatap-agent-init`이 있는지 확인하세요. 누락된 Pod는 웹훅이 정상적으로 응답할 때 다시 생성해야 합니다.
+
+```bash
+helm repo update
+helm upgrade whatap-operator whatap/whatap-operator \
+  --namespace whatap --version 1.9.18 --reuse-values \
+  --set-string image.tag=3.0.30 --set-string image.digest= \
+  --atomic --wait
+```
+
+릴리스 이름과 네임스페이스는 설치 환경에 맞게 바꾸세요. `--reuse-values`는 이전 이미지 태그와 digest도 유지하므로 위 예시는 새 태그를 지정하고 이전 digest를 비웁니다. digest로 이미지를 고정하는 환경에서는 새 이미지의 digest를 지정하세요.
 
 ### 1.9.17: Operator 3.0.29, 보안 업데이트와 Node Agent 업데이트 전략
 
@@ -461,7 +478,7 @@ managedResources:
 
 image:
   repository: public.ecr.aws/whatap/whatap-operator
-  tag: 3.0.29
+  tag: 3.0.30
   digest: ""
   pullPolicy: Always
 
