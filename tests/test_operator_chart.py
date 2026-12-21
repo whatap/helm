@@ -47,7 +47,7 @@ TEMPLATES_1_9_12 = {
     "operator-clusterrolebinding.yaml", "operator-deployment.yaml", "operator-serviceaccount.yaml",
     "secret-whatap-credentials.yaml",
 }
-PREVIOUS_RELEASE_ARCHIVE = "whatap-operator-1.9.17.tgz"
+PREVIOUS_RELEASE_ARCHIVE = "whatap-operator-1.9.18.tgz"
 
 
 class OperatorChartUpgradeSafetyTest(unittest.TestCase):
@@ -133,9 +133,10 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         self.assertEqual(set(), MANAGED_OBJECTS & rendered)
 
     def test_image_digest_is_rendered_as_an_optional_value(self):
+        digest = "sha256:" + "a" * 64
         documents = self.render(
             "--set", "image.tag=3.0.19",
-            "--set", "image.digest=sha256:testdigest",
+            "--set-string", f"image.digest={digest}",
         )
         deployment = next(
             document
@@ -146,17 +147,17 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         image = deployment["spec"]["template"]["spec"]["containers"][0]["image"]
 
         self.assertEqual(
-            "public.ecr.aws/whatap/whatap-operator:3.0.19@sha256:testdigest",
+            f"public.ecr.aws/whatap/whatap-operator:3.0.19@{digest}",
             image,
         )
 
-    def test_chart_defaults_to_operator_3_0_30(self):
+    def test_chart_defaults_to_operator_3_0_31(self):
         chart_metadata = yaml.safe_load((CHART / "Chart.yaml").read_text())
         values = yaml.safe_load((CHART / "values.yaml").read_text())
 
-        self.assertEqual("1.9.18", chart_metadata["version"])
-        self.assertEqual("3.0.30", chart_metadata["appVersion"])
-        self.assertEqual("3.0.30", values["image"]["tag"])
+        self.assertEqual("1.9.19", chart_metadata["version"])
+        self.assertEqual("3.0.31", chart_metadata["appVersion"])
+        self.assertEqual("3.0.31", values["image"]["tag"])
 
     def test_values_and_template_structure_are_unchanged_since_1_9_12(self):
         # Users who patch the chart re-apply their edits on every upgrade. Changing this
@@ -201,7 +202,7 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         old_deployment = previous[("Deployment", "whatap-operator")]
         new_deployment = current[("Deployment", "whatap-operator")]
         self.assertEqual(
-            "public.ecr.aws/whatap/whatap-operator:3.0.30",
+            "public.ecr.aws/whatap/whatap-operator:3.0.31",
             new_deployment["spec"]["template"]["spec"]["containers"][0]["image"],
         )
         new_deployment["spec"]["template"]["spec"]["containers"][0]["image"] = (
@@ -251,6 +252,14 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         rolling = strategy["properties"]["rollingUpdate"]["properties"]
         self.assertIs(True, rolling["maxUnavailable"]["x-kubernetes-int-or-string"])
         self.assertIn("maxSurge is ignored", strategy["description"])
+
+    def test_readme_documents_1_9_19_upgrade(self):
+        readme = (CHART / "README.md").read_text()
+        section = readme.partition("### 1.9.19:")[2].partition("### 1.9.18:")[0]
+        self.assertIn("--version 1.9.19 --reuse-values", section)
+        self.assertIn("--set-string image.tag=3.0.31", section)
+        self.assertRegex(section, r"--set-string image\.digest=sha256:[a-f0-9]{64}\b")
+        self.assertIn("CVE-2026-124747", section)
 
     def test_readme_documents_1_9_18_upgrade(self):
         readme = (CHART / "README.md").read_text()
