@@ -31,7 +31,15 @@ helm repo update
 - `true`: 마스터 에이전트에 `collect_custom_resources="true"`와 `collect_cr="true"`를 전달합니다.
 - `false`: 마스터 에이전트에 `collect_custom_resources="false"`를 전달해 수집을 끕니다. `collect_cr` 환경변수는 넣지 않습니다.
 
-이전 차트에서는 명시한 `false`가 에이전트에 전달되지 않았습니다. **이미 `collect_custom_resources: false`를 적어 둔 설치는 이 수정이 포함된 차트로 업그레이드하면 수집이 꺼집니다.** 에이전트 기본값을 계속 따르려면 해당 설정을 지우거나 빈 값으로 바꾸십시오. 값을 지정하지 않은 설치의 렌더 결과는 바뀌지 않습니다.
+1.13.3까지는 `false`로 지정해도 에이전트에 전달되지 않아 계속 수집했습니다. **`collect_custom_resources: false`가 있는 `values.yaml`로 1.13.4에 업그레이드하면 수집이 꺼집니다.** 예전 README와 `default-values.yaml` 예시에도 이 줄이 있었으니 업그레이드하기 전에 `values.yaml`을 확인하십시오. 지금처럼 수집하려면 이 줄을 지우거나 값을 비웁니다. 값을 적지 않은 설치는 바뀌지 않습니다.
+
+`helm upgrade --reuse-values`는 1.13.3까지의 기본값 `false`를 그대로 가져옵니다. 직접 적은 값인지 구분할 수 없어서, 이 방법으로 업그레이드하면 `false`를 적용하지 않고 지금처럼 수집합니다. 수집을 끄려면 두 값을 함께 지정하십시오.
+
+```bash
+helm upgrade whatap-kube-agent whatap/kube --reuse-values \
+  --set collect_custom_resources=false \
+  --set collect_custom_resources_allow_false=true
+```
 
 2. values.yaml(설치에 필요한 기본 설정파일) 생성
 - 기본 values.yaml 구성
