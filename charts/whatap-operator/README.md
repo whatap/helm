@@ -70,7 +70,7 @@ values.yaml 예시:
 ```yaml
 image:
   repository: public.ecr.aws/whatap/whatap-operator
-  tag: 3.0.31
+  tag: 3.0.34
   digest: "" # 선택 사항. 설정 시 repository:tag@digest 형식으로 고정
   pullPolicy: Always
 
@@ -245,6 +245,26 @@ dcgmExporter:
 
 ## CRD
 차트는 `WhatapAgent` CRD를 포함하여 설치합니다. Helm이 CRD를 설치/관리하며, 오퍼레이터가 해당 리소스를 감시합니다.
+
+### 1.9.20: Operator 3.0.34, Go 보안 패치
+
+Operator `3.0.34`는 Go `1.26.12`와 `golang.org/x/net` `0.64.0`으로 빌드해 `CVE-2026-97044`, `CVE-2026-97047`, `CVE-2026-97048`을 수정했습니다. `3.0.32`에는 이 수정이 없고, `3.0.33`에는 Go 수정만 들어 있습니다. 차트 `1.9.19`와 비교하면 Operator Deployment의 기본 이미지 태그만 바뀝니다. CRD와 권한은 그대로이며 `WhatapAgent`를 수정할 필요가 없습니다.
+
+기존 설치에는 자동으로 적용되지 않습니다. `--reuse-values`는 이전 이미지 태그와 digest를 유지합니다. **태그만 사용하는 경우**에는 다음과 같이 새 태그를 지정합니다. 릴리스 이름과 네임스페이스는 설치 환경에 맞게 바꾸세요.
+
+```bash
+helm repo update
+helm upgrade whatap-operator whatap/whatap-operator \
+  --namespace whatap --version 1.9.20 --reuse-values \
+  --set-string image.tag=3.0.34 \
+  --atomic --wait
+```
+
+**digest로 고정한 경우**에는 태그만 바꿔도 이전 이미지가 실행됩니다. 공개 이미지의 경우 위 명령의 `--atomic` 앞에 다음 옵션을 추가하세요. amd64와 arm64에 공통으로 적용되는 인덱스 digest입니다.
+
+`--set-string image.digest=sha256:466b8a5135d6482e446fca2ff1a8c26c0d638a122b378293c769b2144371a91e`
+
+사설 저장소를 사용한다면 먼저 새 이미지를 복사하고 해당 저장소의 digest를 확인하세요. digest 고정을 해제하고 태그로 전환할 때만 `--set-string image.digest=`로 값을 비웁니다.
 
 ### 1.9.19: Operator 3.0.31, BusyBox 보안 패치
 
@@ -498,7 +518,7 @@ managedResources:
 
 image:
   repository: public.ecr.aws/whatap/whatap-operator
-  tag: 3.0.31
+  tag: 3.0.34
   digest: ""
   pullPolicy: Always
 

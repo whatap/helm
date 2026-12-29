@@ -47,7 +47,7 @@ TEMPLATES_1_9_12 = {
     "operator-clusterrolebinding.yaml", "operator-deployment.yaml", "operator-serviceaccount.yaml",
     "secret-whatap-credentials.yaml",
 }
-PREVIOUS_RELEASE_ARCHIVE = "whatap-operator-1.9.18.tgz"
+PREVIOUS_RELEASE_ARCHIVE = "whatap-operator-1.9.19.tgz"
 
 
 class OperatorChartUpgradeSafetyTest(unittest.TestCase):
@@ -151,13 +151,13 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
             image,
         )
 
-    def test_chart_defaults_to_operator_3_0_31(self):
+    def test_chart_defaults_to_operator_3_0_34(self):
         chart_metadata = yaml.safe_load((CHART / "Chart.yaml").read_text())
         values = yaml.safe_load((CHART / "values.yaml").read_text())
 
-        self.assertEqual("1.9.19", chart_metadata["version"])
-        self.assertEqual("3.0.31", chart_metadata["appVersion"])
-        self.assertEqual("3.0.31", values["image"]["tag"])
+        self.assertEqual("1.9.20", chart_metadata["version"])
+        self.assertEqual("3.0.34", chart_metadata["appVersion"])
+        self.assertEqual("3.0.34", values["image"]["tag"])
 
     def test_values_and_template_structure_are_unchanged_since_1_9_12(self):
         # Users who patch the chart re-apply their edits on every upgrade. Changing this
@@ -202,7 +202,7 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         old_deployment = previous[("Deployment", "whatap-operator")]
         new_deployment = current[("Deployment", "whatap-operator")]
         self.assertEqual(
-            "public.ecr.aws/whatap/whatap-operator:3.0.31",
+            "public.ecr.aws/whatap/whatap-operator:3.0.34",
             new_deployment["spec"]["template"]["spec"]["containers"][0]["image"],
         )
         new_deployment["spec"]["template"]["spec"]["containers"][0]["image"] = (
@@ -252,6 +252,15 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         rolling = strategy["properties"]["rollingUpdate"]["properties"]
         self.assertIs(True, rolling["maxUnavailable"]["x-kubernetes-int-or-string"])
         self.assertIn("maxSurge is ignored", strategy["description"])
+
+    def test_readme_documents_1_9_20_upgrade(self):
+        readme = (CHART / "README.md").read_text()
+        section = readme.partition("### 1.9.20:")[2].partition("### 1.9.19:")[0]
+        self.assertIn("--version 1.9.20 --reuse-values", section)
+        self.assertIn("--set-string image.tag=3.0.34", section)
+        self.assertRegex(section, r"--set-string image\.digest=sha256:[a-f0-9]{64}\b")
+        for cve in ("CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048"):
+            self.assertIn(cve, section)
 
     def test_readme_documents_1_9_19_upgrade(self):
         readme = (CHART / "README.md").read_text()
