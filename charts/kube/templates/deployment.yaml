@@ -135,9 +135,9 @@ spec:
             - containerPort: {{ .Values.deployment.containers.masterAgent.port }}
           command: ["/bin/entrypoint.sh"]
           env:
-            {{- if eq .Values.collect_custom_resources true}}
+            {{- if kindIs "bool" .Values.collect_custom_resources }}
             - name: collect_custom_resources
-              value: "true"
+              value: {{ .Values.collect_custom_resources | quote }}
             {{ end }}
             {{- if eq .Values.collect_custom_resources true}}
             - name: collect_cr

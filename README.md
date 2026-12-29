@@ -23,6 +23,16 @@ helm repo update
 
 1.13.2부터 K8s Agent와 OpenAgent ClusterRole의 기본 `nonResourceURLs`는 `["*"]`이며 verbs도 `["*"]`입니다. 이는 kube-apiserver의 모든 non-resource endpoint에 접근할 수 있는 넓은 권한입니다. 조직의 최소 권한 정책상 제한이 필요하면 설치 manifest의 해당 ClusterRole 규칙을 필요한 경로만 남기도록 별도 관리하십시오.
 
+### Custom Resource 수집 설정
+
+`collect_custom_resources`는 다음과 같이 동작합니다.
+
+- 미지정 또는 빈 값(`null`): 환경변수를 넣지 않고 에이전트 기본값을 따릅니다.
+- `true`: 마스터 에이전트에 `collect_custom_resources="true"`와 `collect_cr="true"`를 전달합니다.
+- `false`: 마스터 에이전트에 `collect_custom_resources="false"`를 전달해 수집을 끕니다. `collect_cr` 환경변수는 넣지 않습니다.
+
+이전 차트에서는 명시한 `false`가 에이전트에 전달되지 않았습니다. **이미 `collect_custom_resources: false`를 적어 둔 설치는 이 수정이 포함된 차트로 업그레이드하면 수집이 꺼집니다.** 에이전트 기본값을 계속 따르려면 해당 설정을 지우거나 빈 값으로 바꾸십시오. 값을 지정하지 않은 설치의 렌더 결과는 바뀌지 않습니다.
+
 2. values.yaml(설치에 필요한 기본 설정파일) 생성
 - 기본 values.yaml 구성
 
@@ -33,7 +43,7 @@ whatap:
   port:
 hostNetworkEnabled: false
 collect_apiserver_metric_by_leader: false
-collect_custom_resources: false
+collect_custom_resources: # 미지정이면 에이전트 기본값 사용
 collect_custom_resources_interval: 300000
 addon:
   npm:
