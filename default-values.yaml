@@ -2,7 +2,7 @@ whatap:
   license: ""
   host: ""
   port: "6600"
-collect_custom_resources: false
+collect_custom_resources: # Unset follows the agent default; true/false overrides it.
 hostNetworkEnabled: false
 # whatapResourceAlreadyExist: false
 # istioEnabled default

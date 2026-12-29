@@ -40,6 +40,39 @@ class KubeChartRbacTest(unittest.TestCase):
         )
         return [document for document in yaml.safe_load_all(result.stdout) if document]
 
+    def master_env(self, *extra_args):
+        deployment = next(
+            document for document in self.render(*extra_args)
+            if document["kind"] == "Deployment"
+            and document["metadata"]["name"] == "whatap-master-agent"
+        )
+        master = next(
+            container for container in deployment["spec"]["template"]["spec"]["containers"]
+            if container["name"] == "whatap-master-agent"
+        )
+        return {entry["name"]: entry.get("value") for entry in master["env"]}
+
+    def test_custom_resources_false_is_forwarded_without_collect_cr(self):
+        env = self.master_env("--set", "collect_custom_resources=false")
+        self.assertIn("collect_custom_resources", env)
+        self.assertEqual("false", env["collect_custom_resources"])
+        self.assertNotIn("collect_cr", env)
+
+    def test_custom_resources_default_uses_agent_default(self):
+        env = self.master_env()
+        self.assertNotIn("collect_custom_resources", env)
+        self.assertNotIn("collect_cr", env)
+
+    def test_custom_resources_null_uses_agent_default(self):
+        env = self.master_env("--set", "collect_custom_resources=null")
+        self.assertNotIn("collect_custom_resources", env)
+        self.assertNotIn("collect_cr", env)
+
+    def test_custom_resources_true_enables_collect_cr(self):
+        env = self.master_env("--set", "collect_custom_resources=true")
+        self.assertEqual("true", env["collect_custom_resources"])
+        self.assertEqual("true", env["collect_cr"])
+
     def test_default_agent_and_open_agent_allow_all_non_resource_urls(self):
         documents = self.render("--set", "deploymentOpen.enabled=true")
         roles = {
