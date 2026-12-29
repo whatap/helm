@@ -1,11 +1,15 @@
 from pathlib import Path
+import shutil
 import subprocess
+import tarfile
+import tempfile
 import unittest
 
 import yaml
 
 
-CHART = Path(__file__).resolve().parents[1] / "charts" / "kube"
+ROOT = Path(__file__).resolve().parents[1]
+CHART = ROOT / "charts" / "kube"
 OPEN_AGENT_MANIFEST = CHART / "yaml" / "open" / "open-agent.yaml"
 
 
@@ -17,13 +21,13 @@ def assert_wildcard_non_resource_rules(test, role):
 
 
 class KubeChartRbacTest(unittest.TestCase):
-    def render(self, *extra_args):
+    def render(self, *extra_args, chart=CHART):
         result = subprocess.run(
             [
                 "helm",
                 "template",
                 "whatap-kube",
-                str(CHART),
+                str(chart),
                 "--namespace",
                 "whatap-monitoring",
                 "--set-string",
@@ -40,9 +44,9 @@ class KubeChartRbacTest(unittest.TestCase):
         )
         return [document for document in yaml.safe_load_all(result.stdout) if document]
 
-    def master_env(self, *extra_args):
+    def master_env(self, *extra_args, chart=CHART):
         deployment = next(
-            document for document in self.render(*extra_args)
+            document for document in self.render(*extra_args, chart=chart)
             if document["kind"] == "Deployment"
             and document["metadata"]["name"] == "whatap-master-agent"
         )
@@ -73,6 +77,30 @@ class KubeChartRbacTest(unittest.TestCase):
         self.assertEqual("true", env["collect_custom_resources"])
         self.assertEqual("true", env["collect_cr"])
 
+    def reused_env(self, *extra_args):
+        # `helm upgrade --reuse-values` swaps the new chart defaults for the values of the installed release.
+        with tempfile.TemporaryDirectory() as directory:
+            chart = Path(directory) / "kube"
+            shutil.copytree(CHART, chart)
+            with tarfile.open(ROOT / "kube-1.13.3.tgz", "r:gz") as package:
+                (chart / "values.yaml").write_bytes(package.extractfile("kube/values.yaml").read())
+            return self.master_env("--is-upgrade", *extra_args, chart=chart)
+
+    def test_reused_1_13_3_default_false_keeps_agent_default(self):
+        env = self.reused_env()
+        self.assertNotIn("collect_custom_resources", env)
+        self.assertNotIn("collect_cr", env)
+
+    def test_reused_values_can_still_turn_collection_on_or_off(self):
+        env = self.reused_env("--set", "collect_custom_resources=true")
+        self.assertEqual("true", env["collect_custom_resources"])
+        self.assertEqual("true", env["collect_cr"])
+        env = self.reused_env(
+            "--set", "collect_custom_resources=false", "--set", "collect_custom_resources_allow_false=true",
+        )
+        self.assertEqual("false", env["collect_custom_resources"])
+        self.assertNotIn("collect_cr", env)
+
     def test_default_agent_and_open_agent_allow_all_non_resource_urls(self):
         documents = self.render("--set", "deploymentOpen.enabled=true")
         roles = {
@@ -84,10 +112,10 @@ class KubeChartRbacTest(unittest.TestCase):
         assert_wildcard_non_resource_rules(self, roles["whatap"])
         assert_wildcard_non_resource_rules(self, roles["whatap-open-agent-role"])
 
-    def test_chart_version_is_1_13_3(self):
+    def test_chart_version_is_1_13_4(self):
         chart_metadata = yaml.safe_load((CHART / "Chart.yaml").read_text())
 
-        self.assertEqual("1.13.3", chart_metadata["version"])
+        self.assertEqual("1.13.4", chart_metadata["version"])
 
     def test_packaged_open_agent_manifest_allows_all_non_resource_urls(self):
         documents = [

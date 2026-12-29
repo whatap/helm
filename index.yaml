@@ -3,6 +3,16 @@ entries:
   kube:
   - apiVersion: v2
     appVersion: "1.0"
+    created: "2026-12-29T11:14:43.411046+09:00"
+    description: Whatap monitoring components on Kubernetes
+    digest: e407f1ec7ceb26dd62aca20bcaf57aa71c646c4b04d0a9326afc70eefa76e18c
+    name: kube
+    type: application
+    urls:
+    - https://whatap.github.io/helm/kube-1.13.4.tgz
+    version: 1.13.4
+  - apiVersion: v2
+    appVersion: "1.0"
     created: "2026-10-01T14:13:20.245379+09:00"
     description: Whatap monitoring components on Kubernetes
     digest: aa3d9238daed908905f4860ea304f40e5899baa5e62901a20980143604d7b154
@@ -514,4 +524,4 @@ entries:
     urls:
     - https://whatap.github.io/helm/whatap-operator-1.6.0.tgz
     version: 1.6.0
-generated: "2026-12-29T11:10:28.064466+09:00"
+generated: "2026-12-29T11:14:43.40981+09:00"

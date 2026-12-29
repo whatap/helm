@@ -31,6 +31,9 @@ log_filter_deny_list: ""
 # collect_apiserver_metric_by_leader default
 collect_apiserver_metric_by_leader: false
 collect_custom_resources: # Unset follows the agent default; true/false overrides it.
+# Leave this true. It is absent after `helm upgrade --reuse-values` from chart 1.13.3 or older, whose default
+# `collect_custom_resources: false` never reached the agent and must not turn collection off now.
+collect_custom_resources_allow_false: true
 collect_custom_resources_interval: 300000
 addon:
   npm:
