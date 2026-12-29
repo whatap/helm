@@ -70,7 +70,7 @@ values.yaml 예시:
 ```yaml
 image:
   repository: public.ecr.aws/whatap/whatap-operator
-  tag: 3.0.34
+  tag: 3.0.36
   digest: "" # 선택 사항. 설정 시 repository:tag@digest 형식으로 고정
   pullPolicy: Always
 
@@ -245,6 +245,43 @@ dcgmExporter:
 
 ## CRD
 차트는 `WhatapAgent` CRD를 포함하여 설치합니다. Helm이 CRD를 설치/관리하며, 오퍼레이터가 해당 리소스를 감시합니다.
+
+### 1.9.21: Operator 3.0.36, Java security.conf 전달과 GPU 그룹 라벨
+
+차트 `1.9.20`과 비교하면 Operator Deployment의 기본 이미지 태그만 바뀝니다. CRD와 권한은 그대로이며 `WhatapAgent`를 수정할 필요가 없습니다. Operator `3.0.36`에서 달라지는 동작은 두 가지입니다.
+
+- **Java `security.conf` 전달**: APM 자동 주입에 쓰는 custom ConfigMap에 `security.conf` 키를 추가하면 `whatap.conf`와 함께 Java 에이전트에 적용됩니다. `paramkey`, `threadkill` 값을 바꿀 때 Deployment마다 볼륨을 마운트하지 않아도 됩니다. target의 `configMapRef`(`mode: custom`)와 Pod annotation `whatap.io/apm-configmap`에 모두 적용됩니다. 키가 없으면 기존과 같습니다. 새로 생성되는 Pod부터 적용됩니다.
+- **GPU 그룹 라벨**: `gpuMonitoring.enabled: true`이고 `groupLabel`이 있으면 그 라벨 키를 Master와 Node 에이전트에도 전달합니다. 이 값을 지원하는 에이전트는 대기 중인 Pod를 포함한 Pod 지표에 `whatap_kube_label_gpu_group` 태그를 붙입니다. 에이전트 `1.9.41` 이하는 이 값을 쓰지 않습니다. 이 설정을 쓰는 클러스터에서는 Operator를 올릴 때 Master와 Node 에이전트 Pod가 한 번 재시작됩니다.
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: apm-custom-config
+  namespace: app
+data:
+  whatap.conf: |
+    # 기존 설정
+  security.conf: |
+    paramkey=<파라미터 조회 키>
+    threadkill=<스레드 중지 키>
+```
+
+기존 설치에는 자동으로 적용되지 않습니다. `--reuse-values`는 이전 이미지 태그와 digest를 유지합니다. **태그만 사용하는 경우**에는 다음과 같이 새 태그를 지정합니다. 릴리스 이름과 네임스페이스는 설치 환경에 맞게 바꾸세요.
+
+```bash
+helm repo update
+helm upgrade whatap-operator whatap/whatap-operator \
+  --namespace whatap --version 1.9.21 --reuse-values \
+  --set-string image.tag=3.0.36 \
+  --atomic --wait
+```
+
+**digest로 고정한 경우**에는 태그만 바꿔도 이전 이미지가 실행됩니다. 공개 이미지의 경우 위 명령의 `--atomic` 앞에 다음 옵션을 추가하세요. amd64와 arm64에 공통으로 적용되는 인덱스 digest입니다.
+
+`--set-string image.digest=sha256:d304da60230d48735d267a8f9ab14ab3b763bbb6c54388229a846d329dd6d660`
+
+사설 저장소를 사용한다면 먼저 새 이미지를 복사하고 해당 저장소의 digest를 확인하세요. digest 고정을 해제하고 태그로 전환할 때만 `--set-string image.digest=`로 값을 비웁니다.
 
 ### 1.9.20: Operator 3.0.34, Go 보안 패치
 
@@ -518,7 +555,7 @@ managedResources:
 
 image:
   repository: public.ecr.aws/whatap/whatap-operator
-  tag: 3.0.34
+  tag: 3.0.36
   digest: ""
   pullPolicy: Always
 
