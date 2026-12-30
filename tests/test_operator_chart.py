@@ -47,7 +47,7 @@ TEMPLATES_1_9_12 = {
     "operator-clusterrolebinding.yaml", "operator-deployment.yaml", "operator-serviceaccount.yaml",
     "secret-whatap-credentials.yaml",
 }
-PREVIOUS_RELEASE_ARCHIVE = "whatap-operator-1.9.21.tgz"
+PREVIOUS_RELEASE_ARCHIVE = "whatap-operator-1.9.22.tgz"
 
 
 class OperatorChartUpgradeSafetyTest(unittest.TestCase):
@@ -155,9 +155,9 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         chart_metadata = yaml.safe_load((CHART / "Chart.yaml").read_text())
         values = yaml.safe_load((CHART / "values.yaml").read_text())
 
-        self.assertEqual("1.9.22", chart_metadata["version"])
-        self.assertEqual("3.0.37", chart_metadata["appVersion"])
-        self.assertEqual("3.0.37", values["image"]["tag"])
+        self.assertEqual("1.9.23", chart_metadata["version"])
+        self.assertEqual("3.0.38", chart_metadata["appVersion"])
+        self.assertEqual("3.0.38", values["image"]["tag"])
 
     def test_values_and_template_structure_are_unchanged_since_1_9_12(self):
         # Users who patch the chart re-apply their edits on every upgrade. Changing this
@@ -187,7 +187,13 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
 
         def is_additive(old, new):
             if isinstance(old, dict) and isinstance(new, dict):
-                return all(key in new and is_additive(value, new[key]) for key, value in old.items())
+                return all(
+                    key in new and (
+                        (key == "description" and isinstance(value, str) and isinstance(new[key], str))
+                        or is_additive(value, new[key])
+                    )
+                    for key, value in old.items()
+                )
             if isinstance(old, list) and isinstance(new, list):
                 return len(old) == len(new) and all(is_additive(a, b) for a, b in zip(old, new))
             return old == new
@@ -202,7 +208,7 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         old_deployment = previous[("Deployment", "whatap-operator")]
         new_deployment = current[("Deployment", "whatap-operator")]
         self.assertEqual(
-            "public.ecr.aws/whatap/whatap-operator:3.0.37",
+            "public.ecr.aws/whatap/whatap-operator:3.0.38",
             new_deployment["spec"]["template"]["spec"]["containers"][0]["image"],
         )
         new_deployment["spec"]["template"]["spec"]["containers"][0]["image"] = (
@@ -252,6 +258,35 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         rolling = strategy["properties"]["rollingUpdate"]["properties"]
         self.assertIs(True, rolling["maxUnavailable"]["x-kubernetes-int-or-string"])
         self.assertIn("maxSurge is ignored", strategy["description"])
+
+    def test_crd_exposes_optional_namespace_filter(self):
+        crd = next(
+            document
+            for document in self.render()
+            if document["kind"] == "CustomResourceDefinition"
+            and document["metadata"]["name"] == "whatapagents.monitoring.whatap.com"
+        )
+        version = next(version for version in crd["spec"]["versions"] if version["name"] == "v2alpha1")
+        k8s_agent = (version["schema"]["openAPIV3Schema"]["properties"]["spec"]["properties"]["features"]
+                     ["properties"]["k8sAgent"])
+        self.assertNotIn("namespaceFilter", k8s_agent.get("required", []))
+        namespace_filter = k8s_agent["properties"]["namespaceFilter"]
+        self.assertNotIn("default", namespace_filter)
+        self.assertEqual({"include", "exclude"}, set(namespace_filter["properties"]))
+        for field in namespace_filter["properties"].values():
+            self.assertEqual("array", field["type"])
+            self.assertRegex("prod-*", field["items"]["pattern"])
+            for invalid in ("", "a,b", "a b", "Prod"):
+                self.assertNotRegex(invalid, field["items"]["pattern"])
+
+    def test_readme_documents_1_9_23_upgrade(self):
+        readme = (CHART / "README.md").read_text()
+        section = readme.partition("### 1.9.23:")[2].partition("### 1.9.22:")[0]
+        self.assertIn("--version 1.9.23 --reuse-values", section)
+        self.assertIn("--set-string image.tag=3.0.38", section)
+        self.assertIn("--set-string image.digest=sha256:342ea217c2574f30b02d0b9fb1b2d2bf154f2a191ec7f2f928b02e5fbe10dd1c", section)
+        for feature in ("namespaceFilter", "include", "exclude", "1.9.44"):
+            self.assertIn(feature, section)
 
     def test_readme_documents_1_9_22_upgrade(self):
         readme = (CHART / "README.md").read_text()

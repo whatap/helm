@@ -93,6 +93,15 @@ entries:
     version: 1.11.1
   whatap-operator:
   - apiVersion: v2
+    appVersion: 3.0.38
+    created: "2026-12-30T17:05:48.421555+09:00"
+    description: A Helm chart for deploying the WhaTap Operator
+    digest: 9ce01c2dcd1c6c3f561e19fe84e4e351cc136e384f97fd8245c5d90f1fae80b3
+    name: whatap-operator
+    urls:
+    - https://whatap.github.io/helm/whatap-operator-1.9.23.tgz
+    version: 1.9.23
+  - apiVersion: v2
     appVersion: 3.0.37
     created: "2026-12-30T14:09:21.17172+09:00"
     description: A Helm chart for deploying the WhaTap Operator
@@ -542,4 +551,4 @@ entries:
     urls:
     - https://whatap.github.io/helm/whatap-operator-1.6.0.tgz
     version: 1.6.0
-generated: "2026-12-30T14:09:21.166598+09:00"
+generated: "2026-12-30T17:05:48.417715+09:00"

@@ -158,6 +158,7 @@ spec:
                                           mounted inside the APM init container. Default: "/config-volume".
                                           The referenced ConfigMap must contain a key "whatap.conf"; the init
                                           container will copy "<mountPath>/whatap.conf" into the agent directory.
+                                          An optional key "security.conf" (Java agent paramkey/threadkill) is copied as well.
                                         type: string
                                       pluginConfigMapRef:
                                         description: |-
@@ -3831,6 +3832,30 @@ spec:
                           type: object
                         namespace:
                           type: string
+                        namespaceFilter:
+                          description: |-
+                            NamespaceFilter selects the namespaces the master and node agents collect, by name.
+                            "*" is a wildcard. A namespace that matches both include and exclude is excluded.
+                            If not set, all namespaces are collected.
+                            Requires agent 1.9.44 or later.
+                          properties:
+                            exclude:
+                              description: |-
+                                Exclude lists the namespaces not to collect. It takes precedence over include.
+                                Example: ["kube-*"]
+                              items:
+                                pattern: ^[a-z0-9*-]+$
+                                type: string
+                              type: array
+                            include:
+                              description: |-
+                                Include lists the namespaces to collect. If empty, all namespaces are collected.
+                                Example: ["prod-*", "payment"]
+                              items:
+                                pattern: ^[a-z0-9*-]+$
+                                type: string
+                              type: array
+                          type: object
                         nodeAgent:
                           properties:
                             affinity:
@@ -6309,6 +6334,9 @@ spec:
                           description: |-
                             Env adds ordered container variables. Operator-managed identity, credentials
                             and Go runtime variable names are reserved. Explicit logging fields override env.
+                            WHATAP_TOPOLOGY_SUMMARY defaults to "true"; an Env entry with that name
+                            (including "false") replaces the default. A value set only through EnvFrom
+                            does not, because explicit Env takes precedence over EnvFrom.
                           items:
                             description: EnvVar represents an environment variable present
                               in a Container.
