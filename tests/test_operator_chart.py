@@ -47,7 +47,7 @@ TEMPLATES_1_9_12 = {
     "operator-clusterrolebinding.yaml", "operator-deployment.yaml", "operator-serviceaccount.yaml",
     "secret-whatap-credentials.yaml",
 }
-PREVIOUS_RELEASE_ARCHIVE = "whatap-operator-1.9.20.tgz"
+PREVIOUS_RELEASE_ARCHIVE = "whatap-operator-1.9.21.tgz"
 
 
 class OperatorChartUpgradeSafetyTest(unittest.TestCase):
@@ -155,9 +155,9 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         chart_metadata = yaml.safe_load((CHART / "Chart.yaml").read_text())
         values = yaml.safe_load((CHART / "values.yaml").read_text())
 
-        self.assertEqual("1.9.21", chart_metadata["version"])
-        self.assertEqual("3.0.36", chart_metadata["appVersion"])
-        self.assertEqual("3.0.36", values["image"]["tag"])
+        self.assertEqual("1.9.22", chart_metadata["version"])
+        self.assertEqual("3.0.37", chart_metadata["appVersion"])
+        self.assertEqual("3.0.37", values["image"]["tag"])
 
     def test_values_and_template_structure_are_unchanged_since_1_9_12(self):
         # Users who patch the chart re-apply their edits on every upgrade. Changing this
@@ -202,7 +202,7 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         old_deployment = previous[("Deployment", "whatap-operator")]
         new_deployment = current[("Deployment", "whatap-operator")]
         self.assertEqual(
-            "public.ecr.aws/whatap/whatap-operator:3.0.36",
+            "public.ecr.aws/whatap/whatap-operator:3.0.37",
             new_deployment["spec"]["template"]["spec"]["containers"][0]["image"],
         )
         new_deployment["spec"]["template"]["spec"]["containers"][0]["image"] = (
@@ -252,6 +252,15 @@ class OperatorChartUpgradeSafetyTest(unittest.TestCase):
         rolling = strategy["properties"]["rollingUpdate"]["properties"]
         self.assertIs(True, rolling["maxUnavailable"]["x-kubernetes-int-or-string"])
         self.assertIn("maxSurge is ignored", strategy["description"])
+
+    def test_readme_documents_1_9_22_upgrade(self):
+        readme = (CHART / "README.md").read_text()
+        section = readme.partition("### 1.9.22:")[2].partition("### 1.9.21:")[0]
+        self.assertIn("--version 1.9.22 --reuse-values", section)
+        self.assertIn("--set-string image.tag=3.0.37", section)
+        self.assertIn("--set-string image.digest=sha256:2474bb6f5712a97663b4e18ce01fbc6ddc845d40a0a43c506c2d6a68ffaa96d3", section)
+        for feature in ("replicasets", "jobs", "WHATAP_TOPOLOGY_SUMMARY", "network_agent:0.2.0"):
+            self.assertIn(feature, section)
 
     def test_readme_documents_1_9_21_upgrade(self):
         readme = (CHART / "README.md").read_text()
