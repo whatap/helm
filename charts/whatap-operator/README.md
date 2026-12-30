@@ -70,7 +70,7 @@ values.yaml 예시:
 ```yaml
 image:
   repository: public.ecr.aws/whatap/whatap-operator
-  tag: 3.0.36
+  tag: 3.0.37
   digest: "" # 선택 사항. 설정 시 repository:tag@digest 형식으로 고정
   pullPolicy: Always
 
@@ -245,6 +245,39 @@ dcgmExporter:
 
 ## CRD
 차트는 `WhatapAgent` CRD를 포함하여 설치합니다. Helm이 CRD를 설치/관리하며, 오퍼레이터가 해당 리소스를 감시합니다.
+
+### 1.9.22: Operator 3.0.37, 네트워크 에이전트 기본 설정
+
+차트 `1.9.21`과 비교하면 Operator Deployment의 기본 이미지 태그만 바뀝니다. CRD와 권한은 그대로입니다. Operator `3.0.37`에서는 네트워크 에이전트(`spec.features.networkAgent`)를 켤 때 필요한 설정이 줄었습니다.
+
+- **워크로드 조회 권한**: Operator가 만드는 네트워크 에이전트 전용 역할에 `replicasets`, `jobs`의 `get`, `list`, `watch`가 추가됩니다. Pod가 속한 Deployment와 CronJob을 찾는 데 필요하며, 이제 `serviceAccountName: whatap`을 지정하지 않아도 됩니다. `serviceAccountName`을 직접 지정했다면 그 계정에 같은 조회 권한이 있어야 합니다.
+- **통신 관계 요약 기본 사용**: `WHATAP_TOPOLOGY_SUMMARY`의 기본값이 `true`입니다. `networkAgent.env`에 직접 지정한 값은 `false`를 포함해 그대로 유지됩니다. `envFrom`으로만 지정한 값은 적용되지 않습니다.
+
+네트워크 에이전트를 끈 클러스터는 바뀌지 않습니다. 이 설정 없이 네트워크 에이전트를 켜 둔 클러스터에서는 Operator를 올릴 때 네트워크 에이전트 Pod가 한 번 재시작됩니다. OpenShift에서는 전용 서비스 계정에 필요한 SCC를 별도로 허용해야 합니다.
+
+```yaml
+spec:
+  features:
+    networkAgent:
+      enabled: true
+      image: public.ecr.aws/whatap/network_agent:0.2.0
+```
+
+기존 설치에는 자동으로 적용되지 않습니다. `--reuse-values`는 이전 이미지 태그와 digest를 유지합니다. **태그만 사용하는 경우**에는 다음과 같이 새 태그를 지정합니다. 릴리스 이름과 네임스페이스는 설치 환경에 맞게 바꾸세요.
+
+```bash
+helm repo update
+helm upgrade whatap-operator whatap/whatap-operator \
+  --namespace whatap --version 1.9.22 --reuse-values \
+  --set-string image.tag=3.0.37 \
+  --atomic --wait
+```
+
+**digest로 고정한 경우**에는 태그만 바꿔도 이전 이미지가 실행됩니다. 공개 이미지의 경우 위 명령의 `--atomic` 앞에 다음 옵션을 추가하세요. amd64와 arm64에 공통으로 적용되는 인덱스 digest입니다.
+
+`--set-string image.digest=sha256:2474bb6f5712a97663b4e18ce01fbc6ddc845d40a0a43c506c2d6a68ffaa96d3`
+
+사설 저장소를 사용한다면 먼저 새 이미지를 복사하고 해당 저장소의 digest를 확인하세요. digest 고정을 해제하고 태그로 전환할 때만 `--set-string image.digest=`로 값을 비웁니다.
 
 ### 1.9.21: Operator 3.0.36, Java security.conf 전달과 GPU 그룹 라벨
 
@@ -555,7 +588,7 @@ managedResources:
 
 image:
   repository: public.ecr.aws/whatap/whatap-operator
-  tag: 3.0.36
+  tag: 3.0.37
   digest: ""
   pullPolicy: Always
 
