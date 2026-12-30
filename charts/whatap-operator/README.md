@@ -70,7 +70,7 @@ values.yaml 예시:
 ```yaml
 image:
   repository: public.ecr.aws/whatap/whatap-operator
-  tag: 3.0.37
+  tag: 3.0.38
   digest: "" # 선택 사항. 설정 시 repository:tag@digest 형식으로 고정
   pullPolicy: Always
 
@@ -245,6 +245,43 @@ dcgmExporter:
 
 ## CRD
 차트는 `WhatapAgent` CRD를 포함하여 설치합니다. Helm이 CRD를 설치/관리하며, 오퍼레이터가 해당 리소스를 감시합니다.
+
+### 1.9.23: Operator 3.0.38, 수집할 네임스페이스 선택
+
+차트 `1.9.22`와 비교하면 Operator Deployment의 기본 이미지 태그와 `WhatapAgent` CRD가 바뀝니다. 권한은 그대로입니다. CRD에는 수집할 네임스페이스를 고르는 `spec.features.k8sAgent.namespaceFilter`가 추가됩니다. 에이전트 `1.9.44` 이상에서 동작하며, 이전 버전의 에이전트는 이 설정을 무시하고 전체를 수집합니다.
+
+```yaml
+spec:
+  features:
+    k8sAgent:
+      namespaceFilter:
+        include:
+          - "prod-*"
+          - "payment"
+        exclude:
+          - "prod-batch"
+```
+
+- `include`가 비어 있으면 전체를 수집합니다. 두 목록에 모두 해당하는 네임스페이스는 수집하지 않습니다.
+- 소문자, 숫자, `-`와 와일드카드 `*`만 쓸 수 있습니다.
+- 제외한 네임스페이스의 파드, 컨테이너, 로그, 이벤트, 워크로드 데이터를 보내지 않습니다. 노드와 클러스터의 합계는 제외한 네임스페이스까지 더한 값을 유지합니다.
+- 값을 추가하거나 바꾸거나 지우면 마스터 에이전트와 노드 에이전트 Pod가 다시 시작됩니다. 이 항목을 쓰지 않으면 달라지는 것이 없습니다.
+
+기존 설치에는 자동으로 적용되지 않습니다. `--reuse-values`는 이전 이미지 태그와 digest를 유지합니다. **태그만 사용하는 경우**에는 다음과 같이 새 태그를 지정합니다. 릴리스 이름과 네임스페이스는 설치 환경에 맞게 바꾸세요. 차트를 올린 뒤 `WhatapAgent`에 `namespaceFilter`를 넣습니다.
+
+```bash
+helm repo update
+helm upgrade whatap-operator whatap/whatap-operator \
+  --namespace whatap --version 1.9.23 --reuse-values \
+  --set-string image.tag=3.0.38 \
+  --atomic --wait
+```
+
+**digest로 고정한 경우**에는 태그만 바꿔도 이전 이미지가 실행됩니다. 공개 이미지의 경우 위 명령의 `--atomic` 앞에 다음 옵션을 추가하세요. amd64와 arm64에 공통으로 적용되는 인덱스 digest입니다.
+
+`--set-string image.digest=sha256:342ea217c2574f30b02d0b9fb1b2d2bf154f2a191ec7f2f928b02e5fbe10dd1c`
+
+사설 저장소를 사용한다면 먼저 새 이미지를 복사하고 해당 저장소의 digest를 확인하세요. digest 고정을 해제하고 태그로 전환할 때만 `--set-string image.digest=`로 값을 비웁니다.
 
 ### 1.9.22: Operator 3.0.37, 네트워크 에이전트 기본 설정
 
@@ -588,7 +625,7 @@ managedResources:
 
 image:
   repository: public.ecr.aws/whatap/whatap-operator
-  tag: 3.0.37
+  tag: 3.0.38
   digest: ""
   pullPolicy: Always
 
